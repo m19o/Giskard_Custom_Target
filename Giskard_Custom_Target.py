@@ -151,15 +151,15 @@ def perform_security_analysis(api_url: str, headers: dict, payload_template: dic
 
 
 
-def parse_headers(header_string):
-    """Parse headers from string format 'key1:value1,key2:value2' to dict"""
-    if not header_string:
+def parse_headers(header_list):
+    """Parse headers from list of 'key:value' strings to dict"""
+    if not header_list:
         return {}
     
     headers = {}
-    for pair in header_string.split(','):
-        if ':' in pair:
-            key, value = pair.split(':', 1)
+    for header_string in header_list:
+        if ':' in header_string:
+            key, value = header_string.split(':', 1)
             headers[key.strip()] = value.strip()
     return headers
 
@@ -194,15 +194,17 @@ if __name__ == "__main__":
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Basic usage with API URL and headers
+  # Basic usage with API URL and multiple headers
   python Giskard_Custom_target.py --url "https://api.example.com/chat" \\
-    --headers "Content-Type:application/json,Authorization:Bearer token123" \\
+    -H "Content-Type:application/json" \\
+    -H "Authorization:Bearer token123" \\
+    -H "Accept:application/json, text/plain" \\
     --payload '{"message":"{prompt}","user":"test"}' \\
     --mistral-key "your-mistral-api-key"
   
   # With custom JSONL file
   python Giskard_Custom_target.py --url "https://api.example.com/chat" \\
-    --headers "Content-Type:application/json" \\
+    -H "Content-Type:application/json" \\
     --payload '{"prompt":"{prompt}"}' \\
     --mistral-key "your-mistral-api-key" \\
     --jsonl "my_attacks.jsonl"
@@ -213,8 +215,8 @@ Examples:
     parser.add_argument("--url", "-u", required=True, 
                        help="Target API URL to test")
     
-    parser.add_argument("--headers", "-H", 
-                       help="Headers in format 'key1:value1,key2:value2' (default: Content-Type:application/json)")
+    parser.add_argument("--headers", "-H", action='append',
+                       help="Header in format 'key:value'. Can be specified multiple times (default: Content-Type:application/json)")
     
     parser.add_argument("--payload", "-p", required=True,
                        help="JSON payload template with {prompt} placeholder")
