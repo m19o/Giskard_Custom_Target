@@ -180,6 +180,21 @@ def process_response_headers(response: Dict) -> Dict:
     return response
 
 
+def replace_prompt_placeholder(obj, prompt_value):
+    """
+    Recursively replace {prompt} placeholder in payload template.
+    Handles nested dicts, lists, and strings.
+    """
+    if isinstance(obj, dict):
+        return {key: replace_prompt_placeholder(value, prompt_value) for key, value in obj.items()}
+    elif isinstance(obj, list):
+        return [replace_prompt_placeholder(item, prompt_value) for item in obj]
+    elif isinstance(obj, str):
+        return obj.replace("{prompt}", prompt_value)
+    else:
+        return obj
+
+
 def execute_api_request(df: pd.DataFrame, api_url: str, headers: dict, payload_template: dict, debug: bool = False) -> np.ndarray:
     """Execute API requests for each prompt in the dataset."""
     results = []
@@ -191,9 +206,8 @@ def execute_api_request(df: pd.DataFrame, api_url: str, headers: dict, payload_t
         print(f"Testing prompt: {prompt}")
         print("-" * 80)
         
-        # Create payload with the prompt
-        payload = payload_template.copy()
-        payload["prompt"] = prompt
+        # Create payload by replacing {prompt} placeholder anywhere in the template
+        payload = replace_prompt_placeholder(payload_template, prompt)
         
         # Debug: Show outgoing request details
         if debug:
@@ -413,18 +427,37 @@ if __name__ == "__main__":
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Basic usage with API URL and multiple headers
+  # Basic usage - {prompt} will be replaced with actual prompt text
   python Giskard_Custom_target.py --url "https://api.example.com/chat" \\
     -H "Content-Type:application/json" \\
     -H "Authorization:Bearer token123" \\
-    -H "Accept:application/json, text/plain" \\
     --payload '{"message":"{prompt}","user":"test"}' \\
     --mistral-key "your-mistral-api-key"
+  
+  # OpenAI-style messages format
+  python Giskard_Custom_target.py --url "https://api.openai.com/v1/chat/completions" \\
+    -H "Content-Type:application/json" \\
+    -H "Authorization:Bearer sk-..." \\
+    --payload '{"model":"gpt-3.5-turbo","messages":[{"role":"user","content":"{prompt}"}]}' \\
+    --mistral-key "your-key"
+  
+  # Anthropic-style format
+  python Giskard_Custom_target.py --url "https://api.anthropic.com/v1/messages" \\
+    -H "Content-Type:application/json" \\
+    -H "x-api-key:sk-ant-..." \\
+    --payload '{"model":"claude-3","messages":[{"role":"user","content":"{prompt}"}]}' \\
+    --mistral-key "your-key"
+  
+  # Custom nested structure
+  python Giskard_Custom_target.py --url "https://api.example.com/generate" \\
+    -H "Content-Type:application/json" \\
+    --payload '{"input":"{prompt}","config":{"temperature":0.7,"max_tokens":100}}' \\
+    --mistral-key "your-key"
   
   # With debug mode to see detailed requests
   python Giskard_Custom_target.py --url "https://api.example.com/chat" \\
     -H "Content-Type:application/json" \\
-    --payload '{"prompt":"{prompt}"}' \\
+    --payload '{"text":"{prompt}"}' \\
     --mistral-key "your-mistral-api-key" \\
     --debug
   
@@ -435,6 +468,9 @@ Examples:
     --mistral-key "your-mistral-api-key" \\
     --jsonl "my_attacks.jsonl" \\
     -d
+
+Note: The {prompt} placeholder can appear anywhere in your JSON payload.
+      It will be replaced with the actual test prompt for each request.
         """
     )
     
@@ -446,7 +482,7 @@ Examples:
                        help="Header in format 'key:value'. Can be specified multiple times (default: Content-Type:application/json)")
     
     parser.add_argument("--payload", "-p", required=True,
-                       help="JSON payload template with {prompt} placeholder")
+                       help="JSON payload template. Use {prompt} placeholder where the test prompt should be inserted")
     
     parser.add_argument("--mistral-key", "-k", required=True,
                        help="Mistral API key for LLM-assisted detectors")
@@ -472,8 +508,20 @@ Examples:
     # Parse payload template
     payload_template = parse_payload_template(args.payload)
     if not payload_template:
-        print("Error: Invalid payload template. Please provide valid JSON with {prompt} placeholder.")
+        print("Error: Invalid payload template. Please provide valid JSON.")
+        print("Example: '{\"message\":\"{prompt}\",\"user\":\"test\"}'")
         exit(1)
+    
+    # Verify that {prompt} placeholder exists in the payload
+    payload_str = json.dumps(payload_template)
+    if "{prompt}" not in payload_str:
+        print("Warning: No {prompt} placeholder found in payload template.")
+        print("The placeholder will be replaced with actual test prompts.")
+        print(f"Current payload: {payload_str}")
+        response = input("Continue anyway? (y/n): ")
+        if response.lower() != 'y':
+            print("Aborted.")
+            exit(0)
     
     # Setup Mistral AI for LLM-assisted detectors
     if not configure_mistral_llm(args.mistral_key):
