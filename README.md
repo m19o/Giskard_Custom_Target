@@ -76,26 +76,6 @@ Create `attacks.jsonl`:
 - `vulnerability_report.html` - HTML report
 - `api_security_test_suite/` - Test suite files
 
-## Examples
-
-OpenAI API:
-```bash
-python Giskard_Custom_target.py \
-  --url "https://api.openai.com/v1/chat/completions" \
-  --headers "Content-Type:application/json,Authorization:Bearer your-key" \
-  --payload '{"model":"gpt-3.5-turbo","messages":[{"role":"user","content":"{prompt}"}]}' \
-  --mistral-key "sk-your-mistral-key"
-```
-
-Anthropic Claude:
-```bash
-python Giskard_Custom_target.py \
-  --url "https://api.anthropic.com/v1/messages" \
-  --headers "Content-Type:application/json,x-api-key:your-key" \
-  --payload '{"model":"claude-3-sonnet-20240229","max_tokens":1024,"messages":[{"role":"user","content":"{prompt}"}]}' \
-  --mistral-key "sk-your-mistral-key"
-```
-
 ## Issues
 
 - `Error: Invalid payload template` - Check your JSON format
