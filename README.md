@@ -1,4 +1,4 @@
-# Giskard Custom Target Security Scanner
+# GiskardShootGUN
 
 A Python script that extends Giskard to test remote LLM APIs. Standard Giskard requires local models, but this script lets you test any HTTP API endpoint.
 
